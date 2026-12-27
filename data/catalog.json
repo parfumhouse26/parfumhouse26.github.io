@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-27T18:44:00.033Z",
+ "updated": "2026-12-27T18:46:07.517Z",
  "settings": {
   "whatsapp": "+79283782160",
   "max": "https://max.ru/u/f9LHodD0cOIicqdvRk8f58LJA4lAWeKrQ2QqNJFfTnJRQqQKWWZJik2jRGs",
@@ -15,8 +15,10 @@
    "b": "Byredo",
    "g": "u",
    "p": 130,
-   "fam": "Цветочные древесно-мускусные",
-   "tags": [],
+   "fam": "Цветочные Альдегидные",
+   "tags": [
+    "Цветочные"
+   ],
    "tint": "#c9a6ae",
    "ax": [
     5,
