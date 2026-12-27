@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-27T18:49:07.230Z",
+ "updated": "2026-12-27T18:57:52.039Z",
  "settings": {
   "whatsapp": "+79283782160",
   "max": "https://max.ru/u/f9LHodD0cOIicqdvRk8f58LJA4lAWeKrQ2QqNJFfTnJRQqQKWWZJik2jRGs",
@@ -41,7 +41,9 @@
    ],
    "d": "📍Initio Sugar Blast\n\n📍Унисекс\n\nАромат принадлежит к группе восточные гурманские.\n\nНовинка 2026 года!!!\nНе просто «сахарный взрыв», как обещает название. Это скорее кремовый десерт с ловандовой искрой и ромовым теплом.\nСидит близко к коже, но оставляет ощущение уюта и удовольствия.\nНа осень-зиму - идеально",
    "img": false,
-   "v": 0
+   "v": 0,
+   "nw": 1,
+   "pop": 1
   },
   {
    "id": "bibliotheque-byredo",
@@ -16043,6 +16045,16 @@
   }
  ],
  "sets": [
+  {
+   "id": "nabor-11",
+   "t": "Новый набор",
+   "d": "",
+   "items": [
+    "sugar-blast-initio",
+    "bibliotheque-byredo",
+    "ambre-latte-essential"
+   ]
+  },
   {
    "id": "osen-initio",
    "t": "На осень: Initio",
