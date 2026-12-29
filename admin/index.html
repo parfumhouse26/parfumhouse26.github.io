@@ -100,6 +100,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
 /* edit */
 .photo{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+.sr-file{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .photo .pv{width:150px;height:188px;border-radius:10px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);
   background:repeating-conic-gradient(color-mix(in srgb,var(--line) 70%,transparent) 0 25%,transparent 0 50%) 0/16px 16px}
 .photo .pv img{width:100%;height:100%;padding:4%;object-fit:contain}
@@ -188,7 +189,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div class="pv" id="pv"><span class="hint">нет фото</span></div>
         <div class="stack">
           <label class="btn small solid" for="file" style="cursor:pointer">Выбрать фото</label>
-          <input type="file" id="file" accept="image/*" hidden>
+          <input type="file" id="file" accept="image/*" class="sr-file">
           <label class="check"><input type="checkbox" id="rmBg" checked><span>Убрать белый фон<small>Для фото флакона на белом фоне. PNG без фона обрабатывается как есть.</small></span></label>
           <p class="hint" id="photoNote"></p>
         </div>
@@ -383,7 +384,8 @@ $('#btnLogout').onclick=()=>{if((S.dirty||S.editDirty)&&!confirmLeave())return;s
 function confirmLeave(){toast('Сначала сохраните изменения или обновите страницу, чтобы их отменить',true);return false}
 
 /* ---------- список ---------- */
-function imgSrc(a){const p=S.pendingImg[a.id];if(p)return p.url;if(S.preview[a.id])return S.preview[a.id];return a.img===false?'':`/img/${a.id}.webp${a.v?'?v='+a.v:''}`}
+const imgExt=a=>typeof a.img==='string'?a.img:'webp';
+function imgSrc(a){const p=S.pendingImg[a.id];if(p)return p.url;if(S.preview[a.id])return S.preview[a.id];return a.img===false?'':`/img/${a.id}.${imgExt(a)}${a.v?'?v='+a.v:''}`}
 function renderList(){
   const q=($('#q').value||'').trim().toLowerCase(),A=S.cat.aromas;
   $('#countLbl').textContent=`${A.length} всего · ${A.filter(a=>!a.hidden).length} на сайте`;
@@ -403,12 +405,12 @@ $('#list').onclick=e=>{
 };
 
 /* ---------- карточка ---------- */
-let F=null;   // копия редактируемого аромата
+let F=null,lastPhotoFile=null;   // копия редактируемого аромата и исходный файл фото
 function blankAroma(){return {id:'',n:'',b:'',g:'u',p:0,fam:'',tags:[],tint:'#C9A6AE',ax:[5,5,5,5],lon:7,top:[],mid:[],base:[],d:'',img:false,v:0}}
 $('#btnAdd').onclick=()=>openEdit(null);
 function openEdit(id){
   const a=id?S.cat.aromas.find(x=>x.id===id):null;
-  S.editing=id;S.editDirty=false;F=JSON.parse(JSON.stringify(a||blankAroma()));
+  S.editing=id;S.editDirty=false;lastPhotoFile=null;F=JSON.parse(JSON.stringify(a||blankAroma()));
   $('#editTitle').textContent=a?a.n:'Новый аромат';$('#delZone').hidden=!a;$('#delConfirm').hidden=true;$('#pasteText').value='';
   fillForm();show('vEdit');
 }
@@ -504,22 +506,32 @@ function guessTags(s){s=s.toLowerCase();const t=[];
 function guessAxes(tags){const h=x=>tags.includes(x);return [h('Свежие')?3:(h('Восточные')||h('Пряные')||h('Сладкие'))?7:5,6,h('Сладкие')?8:h('Свежие')?3:5,h('Восточные')||h('Сладкие')?7:4]}
 
 /* ---------- фото: вырезать белый фон и уложить в кадр 640×800 ---------- */
-$('#file').onchange=async e=>{
-  const file=e.target.files[0];e.target.value='';if(!file)return;
+async function handlePhotoFile(file){
   $('#photoNote').innerHTML='<span class="spin"></span> Обрабатываю фото…';
   try{
-    const {blob,tint}=await processPhoto(file,$('#rmBg').checked);
+    const {blob,ext,tint}=await processPhoto(file,$('#rmBg').checked);
     const key=S.editing||'__new';const old=S.pendingImg[key];if(old)URL.revokeObjectURL(old.url);
-    S.pendingImg[key]={blob,url:URL.createObjectURL(blob)};setPreview(S.pendingImg[key].url);
+    S.pendingImg[key]={blob,ext,url:URL.createObjectURL(blob)};setPreview(S.pendingImg[key].url);
     if(!S.editing||F.img===false){$('#fTint').value=tint}
     S.editDirty=true;updateBar();$('#photoNote').textContent='Готово. Фото сохранится вместе с карточкой.';
-  }catch(err){$('#photoNote').textContent='Не получилось обработать фото. Попробуйте другое изображение (JPG или PNG).'}
+  }catch(err){
+    const m=err&&err.message;
+    $('#photoNote').textContent=m==='empty'?'Фон слился с флаконом — снимите галочку «Убрать белый фон».':m==='decode'?'Не удалось открыть этот файл. Попробуйте JPG или PNG.':`Не получилось обработать фото (${m||'ошибка'}). Попробуйте JPG или PNG.`;
+  }
+}
+$('#file').onchange=async e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  lastPhotoFile=file;
+  try{await handlePhotoFile(file)}finally{e.target.value=''}
 };
+$('#rmBg').onchange=()=>{if(lastPhotoFile)handlePhotoFile(lastPhotoFile)};
 async function processPhoto(file,removeBg){
   const url=URL.createObjectURL(file);
-  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  let im;
+  try{im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>i.naturalWidth?res(i):rej(new Error('decode'));i.onerror=()=>rej(new Error('decode'));i.src=url})}
+  finally{URL.revokeObjectURL(url)}
   const k=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.round(im.naturalWidth*k),H=Math.round(im.naturalHeight*k);
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);URL.revokeObjectURL(url);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);
   const D=x.getImageData(0,0,W,H),d=D.data,N=W*H;
   let hasAlpha=false;for(let i=0;i<N;i+=37)if(d[i*4+3]<250){hasAlpha=true;break}
   if(removeBg&&!hasAlpha){
@@ -540,15 +552,18 @@ async function processPhoto(file,removeBg){
   for(let i=0;i<N;i++){const o=i*4;if(d[o+3]<40)continue;if(!keep.has(lab[i])){d[o+3]=0;continue}
     const X=i%W,Y=(i/W)|0;if(X<l)l=X;if(X>r)r=X;if(Y<tp)tp=Y;if(Y>b)b=Y;
     const mxv=Math.max(d[o],d[o+1],d[o+2]),mnv=Math.min(d[o],d[o+1],d[o+2]),w=(mxv-mnv)+8;sr+=d[o]*w;sg+=d[o+1]*w;sb+=d[o+2]*w;sn+=w}
-  if(r<l)throw new Error('empty');
+  if(r<l){c.width=0;c.height=0;throw new Error('empty')}
   x.putImageData(D,0,0);
   const OW=640,OH=800,bw=r-l+1,bh=b-tp+1,s=Math.min(OW*.86/bw,OH*.95/bh),dw=bw*s,dh=bh*s;
   const o=document.createElement('canvas');o.width=OW;o.height=OH;const ox=o.getContext('2d');ox.imageSmoothingQuality='high';
   ox.drawImage(c,l,tp,bw,bh,(OW-dw)/2,OH*.975-dh,dw,dh);
-  let blob=await new Promise(res=>o.toBlob(res,'image/webp',.9));
-  if(!blob||blob.type!=='image/webp')throw new Error('webp');   // старые браузеры без WebP
+  c.width=0;c.height=0;
+  let blob=await new Promise(res=>o.toBlob(res,'image/webp',.9)),ext='webp';
+  if(!blob||blob.type!=='image/webp'){blob=await new Promise(res=>o.toBlob(res,'image/png'));ext='png'}   // Safari / iOS не кодирует WebP в canvas
+  o.width=0;o.height=0;
+  if(!blob)throw new Error('encode');
   const hex=v=>Math.round(v).toString(16).padStart(2,'0'),tint=sn?'#'+hex(sr/sn)+hex(sg/sn)+hex(sb/sn):'#C9A6AE';
-  return {blob,tint};
+  return {blob,ext,tint};
 }
 
 /* ---------- удаление ---------- */
@@ -556,8 +571,8 @@ $('#btnDel').onclick=()=>{$('#delName').textContent=F.n||'аромат';$('#delC
 $('#btnDelNo').onclick=()=>{$('#delConfirm').hidden=true};
 $('#btnDelYes').onclick=()=>{
   const id=S.editing,A=S.cat.aromas,i=A.findIndex(a=>a.id===id);if(i<0)return;
-  const a=A[i];A.splice(i,1);if(a.img!==false)S.pendingDel.add(id);delete S.pendingImg[id];S.changedIds.delete(id);
-  S.editing=null;F=null;markDirty();show('vList');renderList();toast('Удалено. Нажмите «Сохранить на сайте», чтобы применить');
+  const a=A[i];A.splice(i,1);if(a.img!==false)S.pendingDel.add(`img/${id}.${imgExt(a)}`);delete S.pendingImg[id];S.changedIds.delete(id);
+  S.editing=null;F=null;lastPhotoFile=null;markDirty();show('vList');renderList();toast('Удалено. Нажмите «Сохранить на сайте», чтобы применить');
 };
 
 /* ---------- настройки ---------- */
@@ -637,12 +652,13 @@ async function publish(){
     // 1) новые фото
     for(const [id,p] of Object.entries(S.pendingImg)){
       if(id==='__new')continue;const a=S.cat.aromas.find(x=>x.id===id);if(!a)continue;
-      const path=`img/${id}.webp`,cur=await getFile(path);
+      const ext=p.ext||'webp',oldExt=imgExt(a),path=`img/${id}.${ext}`,cur=await getFile(path);
       await putFile(path,await b64FromBlob(p.blob),`Фото: ${a.n}`,cur&&cur.sha);
-      a.img=true;a.v=Date.now();S.preview[id]=p.url;delete S.pendingImg[id];   // показываем локальную копию, пока GitHub Pages обновляется
+      if(a.img!==false&&oldExt!==ext){try{const old=await getFile(`img/${id}.${oldExt}`);if(old)await delFile(`img/${id}.${oldExt}`,`Заменено фото: ${a.n}`,old.sha)}catch(e){}}
+      a.img=ext==='webp'?true:ext;a.v=Date.now();S.preview[id]=p.url;delete S.pendingImg[id];   // показываем локальную копию, пока GitHub Pages обновляется
     }
     // 2) фото удалённых ароматов
-    for(const id of [...S.pendingDel]){const cur=await getFile(`img/${id}.webp`);if(cur)await delFile(`img/${id}.webp`,`Удалено фото: ${id}`,cur.sha);S.pendingDel.delete(id)}
+    for(const path of [...S.pendingDel]){const cur=await getFile(path);if(cur)await delFile(path,`Удалено фото: ${path.replace(/^img\//,'')}`,cur.sha);S.pendingDel.delete(path)}
     // 3) каталог
     S.cat.updated=new Date().toISOString();
     const names=[...[...S.changedIds].map(id=>(S.cat.aromas.find(a=>a.id===id)||{}).n),...[...S.changedSets].map(id=>{const st=(S.cat.sets||[]).find(x=>x.id===id);return st&&'набор «'+st.t+'»'})].filter(Boolean);
@@ -656,7 +672,7 @@ async function publish(){
 }
 
 /* ---------- изменения в карточке → показать кнопку сохранения ---------- */
-document.addEventListener('input',e=>{if(e.target.closest('#vEdit')&&e.target.id!=='pasteText'&&e.target.id!=='file'){S.editDirty=true;updateBar()}});
+document.addEventListener('input',e=>{if(e.target.closest('#vEdit')&&e.target.id!=='pasteText'&&e.target.id!=='file'&&e.target.id!=='rmBg'){S.editDirty=true;updateBar()}});
 document.addEventListener('click',e=>{if(e.target.closest('#vEdit .seg button,#vEdit .chips button')){S.editDirty=true;updateBar()}});
 
 /* ---------- старт ---------- */
