@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-31T04:03:43.634Z",
+ "updated": "2026-12-31T04:07:32.028Z",
  "settings": {
   "whatsapp": "+79283782160",
   "max": "https://max.ru/u/f9LHodD0cOIicqdvRk8f58LJA4lAWeKrQ2QqNJFfTnJRQqQKWWZJik2jRGs",
@@ -16478,6 +16478,16 @@
   }
  ],
  "sets": [
+  {
+   "id": "nabor-12",
+   "t": "Самые популярные ароматы 2026 года!",
+   "d": "",
+   "items": [
+    "l-v-symphony-louis",
+    "ambre-latte-essential",
+    "sugar-blast-initio"
+   ]
+  },
   {
    "id": "nabor-11",
    "t": "Новый набор",
